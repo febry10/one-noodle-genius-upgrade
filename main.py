@@ -13,6 +13,7 @@ the pot, used the way a ramen shop uses its tare.
 Python standard library only, deterministic, no network access.
 """
 
+import hashlib
 import os
 import sys
 
@@ -21,6 +22,9 @@ UPGRADE = (
     "seasoning, and the thin broth turns glossy and clings to every "
     "strand like real ramen tare."
 )
+
+# sha256 of the exact bytes entry.txt must contain (UPGRADE + one newline).
+EXPECTED_SHA256 = "2d2ecee647ce5ae2cce5d6d543777102751df99411fb06c82740e7b3cb8a7f54"
 
 
 def main() -> int:
@@ -55,6 +59,14 @@ def main() -> int:
         return 1
     if not 1 <= len(written.rstrip("\n")) <= 180:
         print("error: verified entry length out of range", file=sys.stderr)
+        return 1
+
+    # Revision: pin the exact output bytes with a sha256 check, so even a
+    # one-byte drift (encoding, newline, stray space) fails loudly instead
+    # of shipping a subtly different entry.
+    digest = hashlib.sha256(written.encode("utf-8")).hexdigest()
+    if digest != EXPECTED_SHA256:
+        print("error: entry.txt sha256 mismatch: %s" % digest, file=sys.stderr)
         return 1
 
     print("Wrote %d characters to %s" % (len(UPGRADE), output_path))
